@@ -265,6 +265,38 @@ describe("test-daemon-connection connectToDaemon", () => {
     expect(probe.createdConfigs()[0]?.password).toBe("shared-secret");
   });
 
+  it("sends the Access service token as headers on a direct probe only", async () => {
+    const { connectToDaemon } = await import("./test-daemon-connection");
+    const accessServiceToken = { clientId: "synthetic.access", clientSecret: "synthetic-secret" };
+    const direct = await connectToDaemon(
+      {
+        id: "direct:paseo.example.test:443",
+        type: "directTcp",
+        endpoint: "paseo.example.test:443",
+      },
+      { accessServiceToken },
+      probe.deps,
+    );
+    await direct.client.close();
+    const relay = await connectToDaemon(
+      {
+        id: "relay:relay.paseo.sh:443",
+        type: "relay",
+        relayEndpoint: "relay.paseo.sh:443",
+        daemonPublicKeyB64: "pubkey",
+      },
+      { serverId: "srv_probe_test", accessServiceToken },
+      probe.deps,
+    );
+    await relay.client.close();
+
+    expect(probe.createdConfigs()[0]?.requestHeaders).toEqual({
+      "CF-Access-Client-Id": "synthetic.access",
+      "CF-Access-Client-Secret": "synthetic-secret",
+    });
+    expect(probe.createdConfigs()[1]?.requestHeaders).toBeUndefined();
+  });
+
   it("passes performance tracing into the connected client", async () => {
     const { connectToDaemon } = await import("./test-daemon-connection");
     const trace = {

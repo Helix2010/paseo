@@ -8,7 +8,11 @@ import {
   type DaemonHelloRejection,
 } from "@getpaseo/client/internal/daemon-client";
 import type { DaemonClientConfig } from "@getpaseo/client/internal/daemon-client";
-import type { HostConnection } from "@/types/host-connection";
+import {
+  accessServiceTokenRequestHeaders,
+  type AccessServiceToken,
+  type HostConnection,
+} from "@/types/host-connection";
 import { createAppFrameCodecs } from "@/runtime/frame-codecs";
 import { createAppWebSocketFactory } from "@/runtime/websocket-factory";
 import { createHostLogger } from "@/runtime/host-logger";
@@ -172,6 +176,7 @@ export async function buildClientConfig(
     trace?: DaemonClientConfig["trace"];
     createPluginClientBundleStore?: DaemonClientConfig["createPluginClientBundleStore"];
     password?: string;
+    accessServiceToken?: AccessServiceToken;
     localCredential?: DaemonClientConfig["localCredential"];
   } = {},
   deps: Pick<
@@ -227,8 +232,10 @@ export async function buildClientConfig(
   }
 
   if (connection.type === "directTcp") {
+    // Only a direct connection carries the Access token; a relay is a third party.
     return {
       ...base,
+      ...accessServiceTokenRequestHeaders(options.accessServiceToken),
       url: buildDaemonWebSocketUrl(connection.endpoint, { useTls: connection.useTls ?? false }),
     };
   }
@@ -341,6 +348,7 @@ interface ProbeOptions {
   serverId?: string;
   timeoutMs?: number;
   password?: string;
+  accessServiceToken?: AccessServiceToken;
   localCredential?: DaemonClientConfig["localCredential"];
   capabilities?: DaemonClientConfig["capabilities"];
   trace?: DaemonClientConfig["trace"];

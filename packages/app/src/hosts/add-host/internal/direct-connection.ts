@@ -9,6 +9,7 @@ import {
   type DirectConnectionHostLabels,
 } from "@/components/direct-connection-host";
 import { parseConnectionOfferFromUrl } from "@getpaseo/protocol/connection-offer";
+import type { AccessServiceToken } from "@/types/host-connection";
 import {
   parseConnectionUri,
   parseRelayConnectionUri,
@@ -36,6 +37,32 @@ export interface DirectConnectionUri {
   uri: string;
   /** The password a host asked for after Connect. Null until a host rejects the connection. */
   prompt: { host: string; password: string } | null;
+}
+
+/**
+ * The Cloudflare Access fields of the Direct connection step. Kept apart from the mode input
+ * because both Form and URI dial the same direct connection, and switching modes keeps them.
+ */
+export interface AccessServiceTokenDraft {
+  enabled: boolean;
+  clientId: string;
+  clientSecret: string;
+}
+
+export function openAccessServiceTokenDraft(): AccessServiceTokenDraft {
+  return { enabled: false, clientId: "", clientSecret: "" };
+}
+
+/** The token Connect sends. Throws `incompleteMessage` when only one of the two fields is set. */
+export function resolveAccessServiceToken(
+  draft: AccessServiceTokenDraft,
+  incompleteMessage: string,
+): AccessServiceToken | undefined {
+  if (!draft.enabled) return undefined;
+  const clientId = draft.clientId.trim();
+  const clientSecret = draft.clientSecret.trim();
+  if (!clientId || !clientSecret) throw new Error(incompleteMessage);
+  return { clientId, clientSecret };
 }
 
 export type ResolvedDirectConnection =

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { File as FSFile, Paths } from "expo-file-system";
 import * as LegacyFileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import type { HostProfile } from "@/types/host-connection";
+import { accessServiceTokenHeaders, type HostProfile } from "@/types/host-connection";
 import { buildDaemonWebSocketUrl } from "@/utils/daemon-endpoints";
 import { isWeb } from "@/constants/platform";
 import { i18n } from "@/i18n/i18next";
@@ -156,12 +156,14 @@ export const useDownloadStore = create<DownloadState>()((set, get) => ({
 
       const downloadStartTime = Date.now();
       const targetFile = resolveDownloadTargetFile(resolvedFileName);
+      const downloadHeaders = {
+        ...downloadTarget.proxyHeaders,
+        ...(downloadTarget.authHeader ? { Authorization: downloadTarget.authHeader } : {}),
+      };
       const downloadResumable = LegacyFileSystem.createDownloadResumable(
         downloadUrl,
         targetFile.uri,
-        downloadTarget.authHeader
-          ? { headers: { Authorization: downloadTarget.authHeader } }
-          : undefined,
+        Object.keys(downloadHeaders).length > 0 ? { headers: downloadHeaders } : undefined,
         (data) => {
           const now = Date.now();
           const { totalBytesWritten, totalBytesExpectedToWrite } = data;
@@ -276,6 +278,8 @@ function findMostRecentDownloadId(downloads: Map<string, Download>): string | nu
 interface DownloadTarget {
   baseUrl: string | null;
   authHeader: string | null;
+  /** Headers for a proxy in front of the daemon, such as a Cloudflare Access service token. */
+  proxyHeaders?: Record<string, string>;
 }
 
 /**
@@ -323,8 +327,9 @@ function resolveDaemonDownloadTarget(
   const authHeader = authCredentials
     ? `Basic ${btoa(`${authCredentials.username}:${authCredentials.password}`)}`
     : null;
+  const proxyHeaders = accessServiceTokenHeaders(daemon?.accessServiceToken);
 
-  return { baseUrl, authHeader };
+  return { baseUrl, authHeader, ...(proxyHeaders ? { proxyHeaders } : {}) };
 }
 
 function buildDownloadUrl(baseUrl: string, token: string): string {

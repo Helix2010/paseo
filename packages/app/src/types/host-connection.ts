@@ -77,9 +77,53 @@ export type HostConnection =
 
 export type HostLifecycle = Record<string, never>;
 
+/**
+ * A Cloudflare Access service token for a daemon published behind Cloudflare Access.
+ * Sent only on direct TCP connections, as the two headers Access checks on the upgrade
+ * request. Browsers cannot set WebSocket headers, so only native builds use it; in a
+ * browser, Access authenticates with its own login cookie instead.
+ */
+export interface AccessServiceToken {
+  clientId: string;
+  clientSecret: string;
+}
+
+export function accessServiceTokenHeaders(
+  token: AccessServiceToken | undefined,
+): Record<string, string> | undefined {
+  if (!token) return undefined;
+  return {
+    "CF-Access-Client-Id": token.clientId,
+    "CF-Access-Client-Secret": token.clientSecret,
+  };
+}
+
+/** Spreads the token into a profile or request input, or nothing when there is none. */
+export function accessServiceTokenField(token: AccessServiceToken | undefined): {
+  accessServiceToken?: AccessServiceToken;
+} {
+  return token ? { accessServiceToken: token } : {};
+}
+
+/** Spreads the token's headers into a direct connection's client config. */
+export function accessServiceTokenRequestHeaders(token: AccessServiceToken | undefined): {
+  requestHeaders?: Record<string, string>;
+} {
+  const requestHeaders = accessServiceTokenHeaders(token);
+  return requestHeaders ? { requestHeaders } : {};
+}
+
+export function accessServiceTokenEquals(
+  left: AccessServiceToken | undefined,
+  right: AccessServiceToken | undefined,
+): boolean {
+  return left?.clientId === right?.clientId && left?.clientSecret === right?.clientSecret;
+}
+
 export interface HostProfile {
   serverId: string;
   password?: string;
+  accessServiceToken?: AccessServiceToken;
   label: string;
   appearance: HostAppearance;
   lifecycle: HostLifecycle;
@@ -272,6 +316,7 @@ function hasProfileChanged(input: {
   previous: HostProfile;
   serverId: string;
   password?: string;
+  accessServiceToken?: AccessServiceToken;
   createdAt: string;
   label: string;
   preferredConnectionId: string;
@@ -283,6 +328,7 @@ function hasProfileChanged(input: {
     input.matchingCount > 1 ||
     previous.serverId !== input.serverId ||
     input.password !== previous.password ||
+    !accessServiceTokenEquals(input.accessServiceToken, previous.accessServiceToken) ||
     input.createdAt !== previous.createdAt ||
     input.label !== previous.label ||
     input.preferredConnectionId !== previous.preferredConnectionId ||
@@ -313,6 +359,8 @@ export function upsertHostConnectionInProfiles(input: {
   label?: string;
   connection: HostConnection;
   password?: string;
+  /** Replaces the saved token when given; omitted keeps the saved one. */
+  accessServiceToken?: AccessServiceToken;
   now?: string;
 }): UpsertHostConnectionResult {
   const serverId = input.serverId.trim();
@@ -344,6 +392,7 @@ export function upsertHostConnectionInProfiles(input: {
     const profile: HostProfile = {
       serverId,
       ...(password ? { password } : {}),
+      ...accessServiceTokenField(input.accessServiceToken),
       label: derivedLabel,
       appearance: defaultHostAppearance(),
       lifecycle: defaultLifecycle(),
@@ -368,8 +417,13 @@ export function upsertHostConnectionInProfiles(input: {
     ? savedConnections.filter((connection) => connection.type !== "relay")
     : savedConnections;
   const nextConnections = upsertHostConnectionById(keptConnections, normalizedConnection);
-  const { password: savedPassword, ...prevWithoutPassword } = prev;
+  const {
+    password: savedPassword,
+    accessServiceToken: savedAccessServiceToken,
+    ...prevWithoutPassword
+  } = prev;
   const nextPassword = password || (identityReplaced ? undefined : savedPassword);
+  const nextAccessServiceToken = input.accessServiceToken ?? savedAccessServiceToken;
   const nextLifecycle = prev.lifecycle;
   const nextLabel = prev.label === prev.serverId ? derivedLabel : prev.label;
   const nextPreferredConnectionId =
@@ -386,6 +440,7 @@ export function upsertHostConnectionInProfiles(input: {
     previous: prev,
     serverId,
     password: nextPassword,
+    accessServiceToken: nextAccessServiceToken,
     createdAt: nextCreatedAt,
     label: nextLabel,
     preferredConnectionId: nextPreferredConnectionId,
@@ -400,6 +455,7 @@ export function upsertHostConnectionInProfiles(input: {
   const nextProfile: HostProfile = {
     ...prevWithoutPassword,
     ...(nextPassword ? { password: nextPassword } : {}),
+    ...accessServiceTokenField(nextAccessServiceToken),
     serverId,
     label: nextLabel,
     lifecycle: nextLifecycle,
@@ -580,6 +636,9 @@ const StoredHostConnectionSchema = z.discriminatedUnion("type", [
 const StoredHostProfileSchema = z.strictObject({
   serverId: z.string().trim().min(1),
   password: z.string().optional(),
+  accessServiceToken: z
+    .strictObject({ clientId: z.string().min(1), clientSecret: z.string().min(1) })
+    .optional(),
   label: z.string().optional(),
   appearance: HostAppearanceSchema.optional(),
   lifecycle: z.strictObject({}).optional(),
@@ -701,6 +760,7 @@ function readStoredHost(entry: unknown): StoredHostRead | null {
     profile: {
       serverId,
       ...(password ? { password } : {}),
+      ...accessServiceTokenField(record.accessServiceToken),
       label,
       appearance: record.appearance ?? defaultHostAppearance(),
       lifecycle: defaultLifecycle(),

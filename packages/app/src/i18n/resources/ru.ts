@@ -2327,10 +2327,20 @@ export const ru: TranslationResources = {
         connect: "Подключиться",
         connecting: "Подключение...",
       },
+      access: {
+        toggle: "За Cloudflare Access",
+        clientId: "ID клиента Access",
+        clientSecret: "Секрет клиента Access",
+        secretVisibility: {
+          show: "Показать секрет",
+          hide: "Скрыть секрет",
+        },
+      },
       errors: {
         hostRequired: "Требуется хост",
         invalidPort: "Порт должен быть в диапазоне от 1 до 65535.",
         invalidConnection: "Неверное соединение",
+        accessTokenIncomplete: "Введите ID и секрет клиента Access или отключите Cloudflare Access",
         failedTitle: "Соединение не удалось",
         failedToConnect: "Не удалось подключиться к {{endpoint}}.",
         noAdditionalDetails: "{{detail}} (дополнительные сведения отсутствуют)",

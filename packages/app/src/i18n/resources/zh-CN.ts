@@ -2260,10 +2260,21 @@ export const zhCN: TranslationResources = {
         connect: "连接",
         connecting: "正在连接...",
       },
+      access: {
+        toggle: "经 Cloudflare Access 访问",
+        clientId: "Access Client ID",
+        clientSecret: "Access Client Secret",
+        secretVisibility: {
+          show: "显示密钥",
+          hide: "隐藏密钥",
+        },
+      },
       errors: {
         hostRequired: "Host 必填",
         invalidPort: "端口必须在 1 到 65535 之间",
         invalidConnection: "无效连接",
+        accessTokenIncomplete:
+          "请同时填写 Access Client ID 和 Client Secret，或关闭 Cloudflare Access",
         failedTitle: "连接失败",
         failedToConnect: "无法连接到 {{endpoint}}。",
         noAdditionalDetails: "{{detail}}（未提供更多详情）",

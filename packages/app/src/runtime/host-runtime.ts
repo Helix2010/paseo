@@ -25,6 +25,9 @@ import {
   type FetchAgentsOptions,
 } from "@getpaseo/client/internal/daemon-client";
 import {
+  accessServiceTokenEquals,
+  accessServiceTokenField,
+  accessServiceTokenRequestHeaders,
   connectionFromListen,
   createRemoteSshHostConnection,
   forgetUnreadableHost,
@@ -34,6 +37,7 @@ import {
   registryHasConnection,
   relayConnectionFromOffer,
   writeHostRegistry,
+  type AccessServiceToken,
   type HostConnection,
   type HostProfile,
   type UnreadableHostEntries,
@@ -698,9 +702,11 @@ function createDefaultDeps(
         });
       }
       if (connection.type === "directTcp") {
+        // Only a direct connection carries the Access token; a relay is a third party.
         return new DaemonClient({
           ...base,
           ...webSocketConfig,
+          ...accessServiceTokenRequestHeaders(host.accessServiceToken),
           url: buildDaemonWebSocketUrl(connection.endpoint, {
             useTls: connection.useTls ?? false,
           }),
@@ -747,6 +753,7 @@ function createDefaultDeps(
       return connectToDaemon(connection, {
         ...(host.serverId ? { serverId: host.serverId } : {}),
         ...(host.password ? { password: host.password } : {}),
+        ...accessServiceTokenField(host.accessServiceToken),
         localCredential: () =>
           readDesktopManagedLocalCredential({ serverId: host.serverId, connection }),
         ...(timeoutMs !== undefined ? { timeoutMs } : {}),
@@ -932,7 +939,10 @@ export class HostRuntimeController {
   }
 
   private async performUpdateHost(host: HostProfile, updateVersion: number): Promise<void> {
-    const passwordChanged = this.host.password !== host.password;
+    // A new Access service token is a new credential: reconnect as for a password.
+    const passwordChanged =
+      this.host.password !== host.password ||
+      !accessServiceTokenEquals(this.host.accessServiceToken, host.accessServiceToken);
     const connectionsChanged = !equal(this.host.connections, host.connections);
     if (passwordChanged || connectionsChanged) {
       this.probeRequestVersion += 1;
@@ -2393,6 +2403,7 @@ export class HostRuntimeStore {
     endpoint: string;
     useTls?: boolean;
     password?: string;
+    accessServiceToken?: AccessServiceToken;
     label?: string;
     existingClient?: DaemonClient;
   }): Promise<HostProfile> {
@@ -2402,6 +2413,7 @@ export class HostRuntimeStore {
       serverId: input.serverId,
       label: input.label,
       password,
+      ...accessServiceTokenField(input.accessServiceToken),
       connection: {
         id: `direct:${endpoint}`,
         type: "directTcp",
@@ -2415,6 +2427,7 @@ export class HostRuntimeStore {
   async probeAndUpsertConnection(input: {
     connection: HostConnection;
     password?: string;
+    accessServiceToken?: AccessServiceToken;
     label?: string;
     timeoutMs?: number;
   }): Promise<{ profile: HostProfile; serverId: string; hostname: string | null }> {
@@ -2424,6 +2437,7 @@ export class HostRuntimeStore {
     const probeHost: HostProfile = {
       serverId: "",
       ...(input.password ? { password: input.password } : {}),
+      ...accessServiceTokenField(input.accessServiceToken),
       label: input.label ?? input.connection.id,
       appearance: defaultHostAppearance(),
       lifecycle: {},
@@ -2441,6 +2455,7 @@ export class HostRuntimeStore {
       serverId,
       label: input.label ?? hostname ?? undefined,
       password: input.password,
+      ...accessServiceTokenField(input.accessServiceToken),
       connection: input.connection,
       existingClient: client,
     });
@@ -2451,6 +2466,7 @@ export class HostRuntimeStore {
     endpoint: string;
     useTls?: boolean;
     password?: string;
+    accessServiceToken?: AccessServiceToken;
     label?: string;
   }): Promise<{ profile: HostProfile; serverId: string; hostname: string | null }> {
     const endpoint = normalizeHostPort(input.endpoint);
@@ -2458,6 +2474,7 @@ export class HostRuntimeStore {
     return this.probeAndUpsertConnection({
       label: input.label,
       password,
+      ...accessServiceTokenField(input.accessServiceToken),
       connection: {
         id: `direct:${endpoint}`,
         type: "directTcp",
@@ -2770,6 +2787,7 @@ export class HostRuntimeStore {
     serverId: string;
     label?: string;
     password?: string;
+    accessServiceToken?: AccessServiceToken;
     connection: HostConnection;
     existingClient?: DaemonClient;
   }): Promise<HostProfile> {
@@ -2780,6 +2798,7 @@ export class HostRuntimeStore {
       label: input.label,
       connection: input.connection,
       password: input.password,
+      ...accessServiceTokenField(input.accessServiceToken),
       now,
     });
     if (identityReplaced) {
@@ -3551,6 +3570,7 @@ export interface HostMutations {
     endpoint: string;
     useTls?: boolean;
     password?: string;
+    accessServiceToken?: AccessServiceToken;
     label?: string;
   }) => Promise<{ profile: HostProfile; serverId: string; hostname: string | null }>;
   probeAndUpsertRemoteSshConnection: (input: {

@@ -7,9 +7,11 @@ import {
   editPort,
   editPromptPassword,
   editUri,
+  openAccessServiceTokenDraft,
   openDirectConnection,
   pasteDirectConnection,
   promptForPassword,
+  resolveAccessServiceToken,
   resolveConnection,
   switchMode,
   uriHostLabel,
@@ -47,6 +49,44 @@ function typeHost(input: DirectConnectionInput, text: string): DirectConnectionI
 function uri(text: string): DirectConnectionInput {
   return editUri(switchMode(openDirectConnection(), "uri"), text);
 }
+
+describe("Cloudflare Access token", () => {
+  const INCOMPLETE = "Enter both";
+
+  it("sends nothing while Cloudflare Access is off, even with fields filled", () => {
+    expect(
+      resolveAccessServiceToken(
+        { enabled: false, clientId: "id.access", clientSecret: "secret" },
+        INCOMPLETE,
+      ),
+    ).toBeUndefined();
+    expect(resolveAccessServiceToken(openAccessServiceTokenDraft(), INCOMPLETE)).toBeUndefined();
+  });
+
+  it("trims both fields when Cloudflare Access is on", () => {
+    expect(
+      resolveAccessServiceToken(
+        { enabled: true, clientId: " id.access ", clientSecret: " secret\n" },
+        INCOMPLETE,
+      ),
+    ).toEqual({ clientId: "id.access", clientSecret: "secret" });
+  });
+
+  it("refuses a token missing either field", () => {
+    expect(() =>
+      resolveAccessServiceToken(
+        { enabled: true, clientId: "id.access", clientSecret: " " },
+        INCOMPLETE,
+      ),
+    ).toThrow(INCOMPLETE);
+    expect(() =>
+      resolveAccessServiceToken(
+        { enabled: true, clientId: "", clientSecret: "secret" },
+        INCOMPLETE,
+      ),
+    ).toThrow(INCOMPLETE);
+  });
+});
 
 describe("opening Direct connection", () => {
   it("opens as an empty form on the default port", () => {

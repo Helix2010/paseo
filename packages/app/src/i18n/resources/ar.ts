@@ -2299,10 +2299,20 @@ export const ar: TranslationResources = {
         connect: "يتصل",
         connecting: "جارٍ الاتصال...",
       },
+      access: {
+        toggle: "خلف Cloudflare Access",
+        clientId: "معرّف عميل Access",
+        clientSecret: "سر عميل Access",
+        secretVisibility: {
+          show: "إظهار السر",
+          hide: "إخفاء السر",
+        },
+      },
       errors: {
         hostRequired: "مطلوب Host",
         invalidPort: "يجب أن يكون المنفذ بين 1 و65535",
         invalidConnection: "اتصال غير صالح",
+        accessTokenIncomplete: "أدخل معرّف عميل Access وسرّه، أو أوقف Cloudflare Access",
         failedTitle: "فشل الاتصال",
         failedToConnect: "فشلنا في الاتصال بـ{{endpoint}}.",
         noAdditionalDetails: "{{detail}}(لم يتم تقديم تفاصيل إضافية)",
