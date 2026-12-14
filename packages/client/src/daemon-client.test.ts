@@ -955,6 +955,63 @@ test("passes password as HTTP bearer header and WebSocket subprotocol", async ()
   });
 });
 
+test("sends proxy request headers with the WebSocket upgrade", async () => {
+  const mock = createMockTransport();
+  const transportFactory = vi.fn(() => mock.transport);
+
+  const client = new DaemonClient({
+    url: "wss://paseo.example.test/ws",
+    clientId: "clsk_request_headers",
+    password: "shared-secret",
+    requestHeaders: {
+      "CF-Access-Client-Id": "synthetic-id.access",
+      "CF-Access-Client-Secret": "synthetic-secret",
+      Authorization: "Bearer must-not-win",
+    },
+    reconnect: { enabled: false },
+    transportFactory,
+  });
+  clients.push(client);
+
+  const connectPromise = client.connect();
+  mock.triggerOpen();
+  await connectPromise;
+
+  expect(transportFactory).toHaveBeenCalledWith({
+    url: "wss://paseo.example.test/ws",
+    headers: {
+      "CF-Access-Client-Id": "synthetic-id.access",
+      "CF-Access-Client-Secret": "synthetic-secret",
+      Authorization: "Bearer shared-secret",
+    },
+    protocols: ["paseo.bearer.shared-secret"],
+  });
+});
+
+test("keeps proxy request headers out of a relay socket request", async () => {
+  const mock = createMockTransport();
+  const requests: Array<{ url: string; headers?: Record<string, string>; protocols?: string[] }> =
+    [];
+  const client = new DaemonClient({
+    url: "ws://relay.test/ws?role=client&serverId=srv_test&v=2",
+    clientId: "clsk_relay_request_headers",
+    requestHeaders: { "CF-Access-Client-Secret": "synthetic-secret" },
+    e2ee: { enabled: true, daemonPublicKeyB64: "daemon-public-key" },
+    reconnect: { enabled: false },
+    transportFactory: (request) => {
+      requests.push(request);
+      return mock.transport;
+    },
+  });
+  clients.push(client);
+  const connecting = client.connect();
+  void connecting.catch(() => {});
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]).toEqual({ url: "ws://relay.test/ws?role=client&serverId=srv_test&v=2" });
+  await client.close();
+  await expect(connecting).rejects.toThrow("Daemon client closed");
+});
+
 test("keeps relay upgrade credentials out of the socket request", async () => {
   const mock = createMockTransport();
   const requests: Array<{ url: string; headers?: Record<string, string>; protocols?: string[] }> =

@@ -501,7 +501,9 @@ function chooseConnectionAuth(
   let helloAuth: HelloAuth;
   if (localCredential) helloAuth = { kind: "localCredential", token: localCredential };
   else if (password) helloAuth = { kind: "password", password };
-  const headers: Record<string, string> = {};
+  // Proxy credentials (such as a Cloudflare Access service token) ride on the upgrade
+  // request. They never carry daemon auth, so Authorization below always wins.
+  const headers: Record<string, string> = { ...config.requestHeaders };
   const compatibleBearer = localCredential ? null : compatibleBearerPassword(password);
   // COMPAT(headerAuth): added in v0.9.1, remove after 2027-03-24.
   if (compatibleBearer) headers.Authorization = `Bearer ${compatibleBearer}`;
@@ -669,6 +671,12 @@ export interface DaemonClientConfig {
   password?: string;
   localCredential?: () => string | undefined | Promise<string | undefined>;
   authHeader?: string;
+  /**
+   * Extra headers sent with the WebSocket upgrade, for a reverse proxy in front of the
+   * daemon. Browsers cannot set WebSocket headers, so only native and Node transports
+   * send them. Never pass them to a relay connection: the relay is a third party.
+   */
+  requestHeaders?: Record<string, string>;
   suppressSendErrors?: boolean;
   transportFactory?: DaemonTransportFactory;
   webSocketFactory?: WebSocketFactory;

@@ -2340,10 +2340,21 @@ export const es: TranslationResources = {
         connect: "Conectar",
         connecting: "Conectando...",
       },
+      access: {
+        toggle: "Detrás de Cloudflare Access",
+        clientId: "ID de cliente de Access",
+        clientSecret: "Secreto de cliente de Access",
+        secretVisibility: {
+          show: "Mostrar secreto",
+          hide: "Ocultar secreto",
+        },
+      },
       errors: {
         hostRequired: "Se requiereHost",
         invalidPort: "El puerto debe estar entre 1 y 65535",
         invalidConnection: "Conexión no válida",
+        accessTokenIncomplete:
+          "Introduce el ID y el secreto de cliente de Access, o desactiva Cloudflare Access",
         failedTitle: "La conexión falló",
         failedToConnect: "No pudimos conectarnos a{{endpoint}}.",
         noAdditionalDetails: "{{detail}}(no se proporcionan detalles adicionales)",

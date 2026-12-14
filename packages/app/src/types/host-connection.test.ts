@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultHostAppearance } from "@/hosts/appearance";
 import { parseHostTarget } from "@getpaseo/protocol/host-target";
 import {
+  accessServiceTokenHeaders,
   createRemoteSshHostConnection,
   hostConnectionUri,
   normalizeStoredHostProfile,
@@ -15,6 +16,10 @@ import {
   type HostConnection,
   type HostProfile,
 } from "./host-connection";
+
+function emptyUnreadable() {
+  return { hosts: [], connectionsByServerId: new Map<string, unknown[]>() };
+}
 
 function makeHost(serverId: string): HostProfile {
   return {
@@ -417,6 +422,60 @@ describe("upsertHostConnectionInProfiles", () => {
     expect("password" in profile.connections[0]!).toBe(false);
     expect(profile.password).toBe("new-secret");
     expect(profile.preferredConnectionId).toBe(replacement.id);
+  });
+});
+
+describe("Access service token", () => {
+  const direct: HostConnection = {
+    id: "direct:paseo.example.test:443",
+    type: "directTcp",
+    endpoint: "paseo.example.test:443",
+    useTls: true,
+  };
+  const token = { clientId: "synthetic.access", clientSecret: "synthetic-secret" };
+
+  it("maps to the two headers Cloudflare Access checks", () => {
+    expect(accessServiceTokenHeaders(token)).toEqual({
+      "CF-Access-Client-Id": "synthetic.access",
+      "CF-Access-Client-Secret": "synthetic-secret",
+    });
+    expect(accessServiceTokenHeaders(undefined)).toBeUndefined();
+  });
+
+  it("is saved on a new host and survives storage", () => {
+    const { profiles } = upsertHostConnectionInProfiles({
+      profiles: [],
+      serverId: "srv_access",
+      connection: direct,
+      accessServiceToken: token,
+    });
+    expect(profiles[0]?.accessServiceToken).toEqual(token);
+    const stored = JSON.parse(JSON.stringify(writeHostRegistry(profiles, emptyUnreadable())));
+    expect(readHostRegistry(stored).hosts[0]?.accessServiceToken).toEqual(token);
+  });
+
+  it("is kept when the host reconnects without one and replaced when a new one arrives", () => {
+    const saved: HostProfile = {
+      ...makeHost("srv_access"),
+      accessServiceToken: token,
+      connections: [direct],
+      preferredConnectionId: direct.id,
+    };
+    const kept = upsertHostConnectionInProfiles({
+      profiles: [saved],
+      serverId: "srv_access",
+      connection: direct,
+    });
+    expect(kept.profiles).toEqual([saved]);
+
+    const rotated = { clientId: "synthetic.access", clientSecret: "rotated-secret" };
+    const replaced = upsertHostConnectionInProfiles({
+      profiles: [saved],
+      serverId: "srv_access",
+      connection: direct,
+      accessServiceToken: rotated,
+    });
+    expect(replaced.profiles[0]?.accessServiceToken).toEqual(rotated);
   });
 });
 

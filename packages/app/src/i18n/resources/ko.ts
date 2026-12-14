@@ -2313,10 +2313,21 @@ export const ko: TranslationResources = {
         connect: "연결",
         connecting: "연결 중...",
       },
+      access: {
+        toggle: "Cloudflare Access 사용",
+        clientId: "Access 클라이언트 ID",
+        clientSecret: "Access 클라이언트 시크릿",
+        secretVisibility: {
+          show: "시크릿 표시",
+          hide: "시크릿 숨기기",
+        },
+      },
       errors: {
         hostRequired: "호스트를 입력하세요",
         invalidPort: "포트는 1에서 65535 사이여야 합니다",
         invalidConnection: "잘못된 연결",
+        accessTokenIncomplete:
+          "Access 클라이언트 ID와 클라이언트 시크릿을 모두 입력하거나 Cloudflare Access를 끄세요",
         failedTitle: "연결 실패",
         failedToConnect: "{{endpoint}}에 연결하지 못했습니다.",
         noAdditionalDetails: "{{detail}} (추가 세부 정보 없음)",

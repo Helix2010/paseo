@@ -2305,10 +2305,21 @@ export const ja: TranslationResources = {
         connect: "接続",
         connecting: "接続中...",
       },
+      access: {
+        toggle: "Cloudflare Access 経由",
+        clientId: "Access クライアント ID",
+        clientSecret: "Access クライアントシークレット",
+        secretVisibility: {
+          show: "シークレットを表示",
+          hide: "シークレットを隠す",
+        },
+      },
       errors: {
         hostRequired: "ホストは必須です",
         invalidPort: "ポートは1から65535の間である必要があります",
         invalidConnection: "無効な接続",
+        accessTokenIncomplete:
+          "Access のクライアント ID とクライアントシークレットを両方入力するか、Cloudflare Access をオフにしてください",
         failedTitle: "接続に失敗しました",
         failedToConnect: "{{endpoint}}への接続に失敗しました。",
         noAdditionalDetails: "{{detail}}（追加の詳細は提供されていません）",

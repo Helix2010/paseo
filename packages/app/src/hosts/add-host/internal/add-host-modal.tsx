@@ -17,14 +17,14 @@ import Check from "lucide-react-native/icons/check";
 import Form from "lucide-react-native/icons/form";
 import Link from "lucide-react-native/icons/link";
 import Link2 from "lucide-react-native/icons/link-2";
-import type { HostProfile } from "@/types/host-connection";
+import type { AccessServiceToken, HostProfile } from "@/types/host-connection";
 import { useHosts, useHostMutations } from "@/runtime/host-runtime";
 import { buildConnectionFailureCopy } from "@/components/connection-failure-copy";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
 import { Field, FormTextInput } from "@/components/ui/form-field";
 import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
-import { getIsElectron, isWeb } from "@/constants/platform";
+import { getIsElectron, isNative, isWeb } from "@/constants/platform";
 import {
   isPasswordRefusal,
   resolveHostRefusal,
@@ -41,12 +41,15 @@ import {
   editPort,
   editPromptPassword,
   editUri,
+  openAccessServiceTokenDraft,
   openDirectConnection,
   pasteDirectConnection,
   promptForPassword,
+  resolveAccessServiceToken,
   resolveConnection,
   switchMode,
   uriHostLabel,
+  type AccessServiceTokenDraft,
   type DirectConnectionForm,
   type DirectConnectionInput,
   type DirectConnectionMode,
@@ -156,6 +159,9 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
   const keyboardPresent = useHardwareKeyboardPresent();
 
   const [input, setInput] = useState<DirectConnectionInput>(openDirectConnection);
+  const [accessDraft, setAccessDraft] = useState<AccessServiceTokenDraft>(
+    openAccessServiceTokenDraft,
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [refusalPresentation, setRefusalPresentation] = useState<HostRefusalPresentation | null>(
@@ -232,7 +238,8 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
   );
 
   const connect = useCallback(
-    async (connection: ResolvedDirectConnection) => {
+    async (connection: ResolvedDirectConnection, accessServiceToken?: AccessServiceToken) => {
+      // A pairing link dials the relay, a third party: the Access token never goes there.
       if (connection.kind === "relay") {
         const result = await linkPairing.submit(connection.link, connection.password);
         return result.status === "cancelled" ? null : result;
@@ -241,6 +248,7 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
         endpoint: connection.endpoint,
         useTls: connection.useTls,
         ...(connection.password ? { password: connection.password } : {}),
+        ...(accessServiceToken ? { accessServiceToken } : {}),
       });
     },
     [linkPairing, probeAndUpsertDirectConnection],
@@ -272,8 +280,13 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
     if (isSaving) return;
 
     let connection: ResolvedDirectConnection;
+    let accessServiceToken: AccessServiceToken | undefined;
     try {
       connection = resolveConnection(input, directConnectionLabels);
+      accessServiceToken = resolveAccessServiceToken(
+        accessDraft,
+        t("pairing.direct.errors.accessTokenIncomplete"),
+      );
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : directConnectionLabels.invalidConnection,
@@ -285,7 +298,7 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
       setIsSaving(true);
       setErrorMessage("");
       setRefusalPresentation(null);
-      const result = await connect(connection);
+      const result = await connect(connection, accessServiceToken);
       if (!result) return;
       const { profile, serverId, hostname } = result;
       const isNewHost = !daemons.some((daemon) => daemon.serverId === serverId);
@@ -322,6 +335,7 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
       setIsSaving(false);
     }
   }, [
+    accessDraft,
     connect,
     daemons,
     describeFailure,
@@ -432,6 +446,16 @@ function AddHostModalContent({ visible, onClose, onCancel, onSaved }: AddHostMod
           />
         </View>
       )}
+
+      {/* Browsers cannot set WebSocket headers; there Access uses its own login cookie. */}
+      {isNative ? (
+        <AccessServiceTokenFields
+          draft={accessDraft}
+          isSaving={isSaving}
+          fieldEvents={fieldEvents}
+          onChange={setAccessDraft}
+        />
+      ) : null}
 
       {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
       {refusalPresentation ? (
@@ -772,6 +796,102 @@ function DirectFormFields({
         />
       </Field>
     </>
+  );
+}
+
+function AccessServiceTokenFields({
+  draft,
+  isSaving,
+  fieldEvents,
+  onChange,
+}: {
+  draft: AccessServiceTokenDraft;
+  isSaving: boolean;
+  fieldEvents: FieldEvents;
+  onChange: (next: AccessServiceTokenDraft) => void;
+}) {
+  const { t } = useTranslation();
+  const handleToggle = useCallback(() => {
+    if (isSaving) return;
+    onChange({ ...draft, enabled: !draft.enabled });
+  }, [draft, isSaving, onChange]);
+  const handleClientIdChange = useCallback(
+    (clientId: string) => onChange({ ...draft, clientId }),
+    [draft, onChange],
+  );
+  const handleClientSecretChange = useCallback(
+    (clientSecret: string) => onChange({ ...draft, clientSecret }),
+    [draft, onChange],
+  );
+  const toggleKeyProps = useCheckboxSpaceKey(handleToggle, isSaving);
+  const checkboxStyle = useMemo(
+    () => [styles.checkbox, draft.enabled ? styles.checkboxChecked : null],
+    [draft.enabled],
+  );
+  const accessibilityState = useMemo(
+    () => ({ checked: draft.enabled, disabled: isSaving }),
+    [draft.enabled, isSaving],
+  );
+
+  return (
+    <View style={styles.modeBody}>
+      <PressHighlight
+        style={styles.checkboxRow}
+        onPress={handleToggle}
+        disabled={isSaving}
+        accessibilityRole="checkbox"
+        accessibilityLabel={t("pairing.direct.access.toggle")}
+        accessibilityState={accessibilityState}
+        aria-checked={draft.enabled}
+        testID="direct-access-toggle"
+        {...toggleKeyProps}
+      >
+        <View style={checkboxStyle}>{draft.enabled ? <ThemedCheck size={14} /> : null}</View>
+        <Text style={styles.label}>{t("pairing.direct.access.toggle")}</Text>
+      </PressHighlight>
+
+      {draft.enabled ? (
+        <>
+          <Field label={t("pairing.direct.access.clientId")}>
+            <FormTextInput
+              testID="direct-access-client-id-input"
+              nativeID="direct-access-client-id-input"
+              accessibilityLabel={t("pairing.direct.access.clientId")}
+              initialValue={draft.clientId}
+              onChangeText={handleClientIdChange}
+              onFocus={fieldEvents.onFocus}
+              onBlur={fieldEvents.onBlur}
+              placeholder="xxxxxxxx.access"
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!isSaving}
+              returnKeyType="next"
+            />
+          </Field>
+          <Field label={t("pairing.direct.access.clientSecret")}>
+            <FormTextInput
+              testID="direct-access-client-secret-input"
+              nativeID="direct-access-client-secret-input"
+              accessibilityLabel={t("pairing.direct.access.clientSecret")}
+              initialValue={draft.clientSecret}
+              onChangeText={handleClientSecretChange}
+              onFocus={fieldEvents.onFocus}
+              onBlur={fieldEvents.onBlur}
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry
+              revealable
+              revealAccessibilityLabel={t("pairing.direct.access.secretVisibility.show")}
+              hideAccessibilityLabel={t("pairing.direct.access.secretVisibility.hide")}
+              revealTestID="direct-access-client-secret-visibility-toggle"
+              editable={!isSaving}
+              returnKeyType="done"
+              onSubmitEditing={fieldEvents.onSubmit}
+            />
+          </Field>
+        </>
+      ) : null}
+    </View>
   );
 }
 

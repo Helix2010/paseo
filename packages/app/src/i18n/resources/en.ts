@@ -2315,10 +2315,21 @@ export const en = {
         connect: "Connect",
         connecting: "Connecting...",
       },
+      access: {
+        toggle: "Behind Cloudflare Access",
+        clientId: "Access Client ID",
+        clientSecret: "Access Client Secret",
+        secretVisibility: {
+          show: "Show secret",
+          hide: "Hide secret",
+        },
+      },
       errors: {
         hostRequired: "Host is required",
         invalidPort: "Port must be between 1 and 65535",
         invalidConnection: "Invalid connection",
+        accessTokenIncomplete:
+          "Enter both the Access Client ID and Client Secret, or turn off Cloudflare Access",
         failedTitle: "Connection failed",
         failedToConnect: "We failed to connect to {{endpoint}}.",
         noAdditionalDetails: "{{detail}} (no additional details provided)",
