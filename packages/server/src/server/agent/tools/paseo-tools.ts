@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { z } from "zod";
 import type { JsonValue } from "@getpaseo/protocol/agent-types";
+import { HostDirectorySchema } from "@getpaseo/protocol/hosts";
 import { resolveWorkspaceIsolation } from "@getpaseo/protocol/workspace-isolation";
 import { ensureValidJson } from "../../json-utils.js";
 import { CompactUsageReportSchema, projectCompactUsageReport } from "./usage-projection.js";
@@ -109,7 +110,11 @@ import {
   serializeSnapshotWithMetadata,
   toScheduleSummary,
 } from "../mcp-shared.js";
-import { sendPromptToAgent, waitForAgentRunStartWithTimeout } from "../agent-prompt.js";
+import {
+  resolveLocalSenderTitle,
+  sendPromptToAgent,
+  waitForAgentRunStartWithTimeout,
+} from "../agent-prompt.js";
 import { respondToAgentPermission } from "../permission-response.js";
 import {
   archiveAgentCommand,
@@ -634,7 +639,14 @@ function resolveScheduleUpdateExpiresAt(input: ScheduleUpdateToolInput): string 
   return undefined;
 }
 
-function buildScheduleUpdateInput(input: ScheduleUpdateToolInput): UpdateScheduleInput {
+function resolveScheduleCwd(baseCwd: string, cwd: string): string {
+  return resolvePathFromBase(baseCwd, cwd.trim());
+}
+
+function buildScheduleUpdateInput(
+  input: ScheduleUpdateToolInput,
+  getBaseCwd: () => string,
+): UpdateScheduleInput {
   const cadence = resolveScheduleUpdateCadence(input);
   const expiresAt = resolveScheduleUpdateExpiresAt(input);
   const providerModelPatch = resolveScheduleUpdateProviderAndModel({
@@ -645,7 +657,7 @@ function buildScheduleUpdateInput(input: ScheduleUpdateToolInput): UpdateSchedul
     ...(providerModelPatch.provider !== undefined ? { provider: providerModelPatch.provider } : {}),
     ...(providerModelPatch.model !== undefined ? { model: providerModelPatch.model } : {}),
     ...(input.mode !== undefined ? { modeId: input.mode } : {}),
-    ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
+    ...(input.cwd !== undefined ? { cwd: resolveScheduleCwd(getBaseCwd(), input.cwd) } : {}),
     ...(input.archiveOnFinish !== undefined ? { archiveOnFinish: input.archiveOnFinish } : {}),
   };
 
@@ -1221,7 +1233,7 @@ function createToolCatalog(
     }
     return {
       provider: resolvedProvider,
-      cwd: params?.cwd?.trim() ? expandUserPath(params.cwd) : callerAgent.cwd,
+      cwd: params?.cwd?.trim() ? resolveScheduleCwd(callerAgent.cwd, params.cwd) : callerAgent.cwd,
       ...(callerAgent.currentModeId && callerAgent.provider === resolvedProvider
         ? {
             modeId: callerAgent.currentModeId,
@@ -1649,6 +1661,7 @@ function createToolCatalog(
       title: "List hosts",
       description: "Discover this host and registered destination hosts for fleet tools.",
       inputSchema: {},
+      outputSchema: HostDirectorySchema.shape,
     },
     async () => ({
       content: [],
@@ -2542,7 +2555,7 @@ function createToolCatalog(
             ? {
                 kind: "agent-message",
                 agentId: callerAgentId,
-                title: resolveCallerAgent()?.config.title ?? undefined,
+                title: await resolveLocalSenderTitle(callerAgentId, agentManager, agentStorage),
               }
             : undefined,
           sessionMode,
@@ -3019,7 +3032,7 @@ function createToolCatalog(
     async ({ agentId: requestedAgentId }) => {
       const agentId = await resolveToolAgentId(requestedAgentId);
       const { cancelled } = await cancelAgentRunCommand(
-        { agentManager, logger: childLogger },
+        { agentManager, agentStorage, logger: childLogger },
         agentId,
       );
       return {
@@ -3943,7 +3956,9 @@ function createToolCatalog(
       }
 
       await requireScheduleTarget(input.id, "new-agent");
-      const schedule = await scheduleService.update(buildScheduleUpdateInput(input));
+      const schedule = await scheduleService.update(
+        buildScheduleUpdateInput(input, () => resolveCallerAgent()?.cwd ?? process.cwd()),
+      );
 
       return {
         content: [],
@@ -4056,9 +4071,10 @@ function createToolCatalog(
       description:
         "List agent profiles: named provider/model/mode bundles a human configured for specific " +
         "kinds of work. Read each profile's `notes` to pick the one that fits the task you're " +
-        "delegating, then copy its `provider`, `model`, `modeId`, `thinkingOptionId`, " +
-        "`systemPrompt` (as `settings.systemPrompt`), and `options` (as `settings.features`) " +
-        "into create_agent (there is no `profile` parameter). " +
+        "delegating, then map it into create_agent (there is no `profile` parameter): " +
+        "`provider` and `model` combined as `provider/model` go to `provider`, `modeId` to " +
+        "`settings.modeId`, `thinkingOptionId` to `settings.thinkingOptionId`, `systemPrompt` " +
+        "to `settings.systemPrompt`, and `options` to `settings.features`. " +
         "Returns an empty list if none are configured. When host usage reporting is enabled, " +
         "usage is keyed by report ID and matching profiles reference it in usageReportIds. " +
         "Factor usage, exhaustion, reset times and staleness into profile choice alongside notes.",

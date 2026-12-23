@@ -497,6 +497,10 @@ export const ar: TranslationResources = {
       insertAndSend: "أدخل النسخ وأرسل",
       failed: "فشل الإملاء:{{error}}",
       failedRetry: "فشل الإملاء. اضغط على إعادة المحاولة.",
+      empty: {
+        noAudio: "لم يُسجَّل أي صوت. هل يستخدم تطبيق آخر الميكروفون؟",
+        noTranscript: "لم يتم إرجاع نص. اضغط على إعادة المحاولة.",
+      },
     },
     question: {
       responseFailed: "تعذر إرسال ردك. حاول مرة أخرى.",
@@ -1383,8 +1387,12 @@ export const ar: TranslationResources = {
       save: "حفظ",
       delete: "حذف",
       deleteTitle: "حذف {{name}}؟",
+      deleteMessage_zero: "سيؤدي هذا إلى إزالة التسمية من {{count}} مساحة عمل على هذا المضيف.",
       deleteMessage_one: "سيؤدي هذا إلى إزالة التسمية من {{count}} مساحة عمل على هذا المضيف.",
-      deleteMessage_other: "سيؤدي هذا إلى إزالة التسمية من {{count}} مساحات عمل على هذا المضيف.",
+      deleteMessage_two: "سيؤدي هذا إلى إزالة التسمية من مساحتي عمل ({{count}}) على هذا المضيف.",
+      deleteMessage_few: "سيؤدي هذا إلى إزالة التسمية من {{count}} مساحات عمل على هذا المضيف.",
+      deleteMessage_many: "سيؤدي هذا إلى إزالة التسمية من {{count}} مساحة عمل على هذا المضيف.",
+      deleteMessage_other: "سيؤدي هذا إلى إزالة التسمية من {{count}} مساحة عمل على هذا المضيف.",
       offline: "هذا المضيف غير متصل.",
       updateHost: "حدّث هذا المضيف لإدارة التسميات.",
     },
@@ -2027,8 +2035,12 @@ export const ar: TranslationResources = {
             loading: "جارٍ البحث عن المجلدات التي عملت فيها",
             empty: "لم يتم العثور على مشاريع حديثة",
             lastUsed: "آخر استخدام {{time}}",
+            addSelected_zero: "إضافة {{count}} مشروع",
             addSelected_one: "إضافة مشروع واحد ({{count}})",
-            addSelected_other: "إضافة {{count}} مشاريع",
+            addSelected_two: "إضافة مشروعين ({{count}})",
+            addSelected_few: "إضافة {{count}} مشاريع",
+            addSelected_many: "إضافة {{count}} مشروعًا",
+            addSelected_other: "إضافة {{count}} مشروع",
             adding: "جارٍ الإضافة…",
             addFailed: "تعذّرت إضافة هذا المجلد",
           },
@@ -2526,6 +2538,7 @@ export const ar: TranslationResources = {
       both: "ترجيع المحادثة والملفات",
     },
     errors: {
+      missingImages: "تعذرت استعادة بعض الصور.",
       failed: "فشل في إرجاع الوكيل",
     },
   },
@@ -2925,6 +2938,11 @@ export const ar: TranslationResources = {
         description: "تلقّي الإشعارات من الوكلاء والطرفيات والإضافات على هذا الجهاز",
         pausedDescription: "جميع الإشعارات، بما في ذلك الإضافات، متوقفة مؤقتًا على هذا الجهاز",
       },
+      hidePreviews: {
+        label: "إخفاء معاينات الإشعارات",
+        description: "إرسال تنبيهات فورية عامة بدون نصوص الرسائل أو الأوامر",
+        info: "تمر إشعارات الجوال الفورية عبر خوادم Expo وGoogle أو Apple دون تشفير. فعّل هذا الخيار لإبقاء الشيفرة والأوامر والمسارات وتفاصيل الإضافات على جهازك.",
+      },
       events: {
         title: "الأحداث",
         agentPermission: {
@@ -2958,6 +2976,9 @@ export const ar: TranslationResources = {
       },
       legacyHostTitle: "حدّث المضيف لتفضيلات الإشعارات الفورية",
       legacyHostHint: "حدّث المضيفين المتصلين لمزامنة تفضيلات الإشعارات المخصصة من هذا الجهاز",
+      legacyHidePreviewsHostTitle: "حدّث المضيف لإخفاء المعاينات",
+      legacyHidePreviewsHostHint:
+        "حدّث المضيفين المتصلين لإزالة المعاينات من الإشعارات الفورية قبل مغادرة جهازك",
       desktop: {
         title: "النظام",
       },

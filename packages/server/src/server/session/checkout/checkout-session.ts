@@ -387,7 +387,6 @@ export class CheckoutSession {
 
     try {
       const resolvedCwd = expandTilde(cwd);
-      assertSafeGitRef(branchName, "branch");
 
       const resolution = await this.workspaceGitService.validateBranchRef(resolvedCwd, branchName);
       switch (resolution.kind) {
@@ -568,6 +567,8 @@ export class CheckoutSession {
         force: true,
         includeForge: true,
         reason: "manual-refresh",
+        // A refresh already running may have read the checkout before the caller changed it.
+        afterInFlight: true,
       });
       await this.checkoutDiffManager.scheduleRefreshForCwd(resolvedCwd);
       this.host.emit({
